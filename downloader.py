@@ -1,5 +1,6 @@
 import socket
 import sys
+from urllib.parse import urlparse
 
 def main():
     if len(sys.argv) != 4:
@@ -14,3 +15,13 @@ def main():
     if not 1 <= num_threads <= 16:
         print("NumberOfThreads must be between 1 and 16")
         sys.exit(1)
+
+    url = urlparse(sys.argv[2])
+    if url.scheme != "http" or not url.hostname:
+        print("ObjectURI must be an http:// URL")
+        sys.exit(1)
+    host = url.hostname()
+    port = url.port or 80
+    path = url.path or "/"
+    if url.query:
+        path += "?" + url.query

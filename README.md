@@ -1,2 +1,21 @@
 # Download Accelerator
 
+- Python's `socket` module allows HTTP requests to be sent over a TCP connection without a `requests` library
+
+## How the accelerator works:
+1. Asks the server how big the file is
+2. Split the file into byte ranges, each byte range being assigned to one thread
+3. Each thread downloads its own range and writes it into the right spot in one shared local file
+
+## Usage:
+```shell
+python3 downloaded.py <NumberOfThreads> <ObjectURI> <localFileName>
+```
+- `sys.argv[0]` is the script name
+- For this project the design decision was that there can be anywhere between 1 and 16 threads which is relevant for `sys.argv[1]`
+- `sys.argv[2]` gets split
+- Example: `http://www.textfiles.com/art/cowz.txt` splits into:
+  - host = www.textfiles.com
+  - path = /art/cowz.txt
+  - port = None so our `or 80` supplies the default
+  - The socket needs the host and port, the http request needs the path, thats why the url has to be split
