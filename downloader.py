@@ -2,6 +2,22 @@ import socket
 import sys
 from urllib.parse import urlparse
 
+BUFFER_SIZE = 65536
+
+def get_content_length(host, port, path):
+    with socket.create_connection((host, port)) as sock:
+        sock.sendall(f"HEAD {path} HTTP/1.0\r\nConnection: close\r\n\r\n".encode())
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = sock.recv(BUFFER_SIZE)
+            if not chunk:
+                break
+            data += chunk
+        status, headers = parse_headers(data.split(b"\r\n\r\n", 1)[0])
+        if status != 200 or "content-length" not in headers:
+            raise RuntimeError(f"HEAD failed with status {status}")
+        return int(headers["content-length"])
+
 def main():
     if len(sys.argv) != 4:
         print("Usage: python downloaded.py NumberOfThreads ObjectURI localFilename")

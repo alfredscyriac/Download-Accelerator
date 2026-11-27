@@ -19,3 +19,8 @@ python3 downloaded.py <NumberOfThreads> <ObjectURI> <localFileName>
   - path = /art/cowz.txt
   - port = None so our `or 80` supplies the default
   - The socket needs the host and port, the http request needs the path, thats why the url has to be split
+
+## `get_content_length` function
+- `.encode()` turns the string into bytes since sockets only send bytes
+- we utilize a while loop because one recv might not return the full header so we keep receiving until we see the blank line (\r\n\r\n)
+- We use a `HEAD` request opposed to a `GET` so we only get the header making this a cheap way to learn stictly the size of what we will download
