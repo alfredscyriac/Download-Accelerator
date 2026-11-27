@@ -9,7 +9,7 @@
 
 ## Usage:
 ```shell
-python3 downloaded.py <NumberOfThreads> <ObjectURI> <localFileName>
+python3 downloader.py <NumberOfThreads> <ObjectURI> <localFileName>
 ```
 - `sys.argv[0]` is the script name
 - For this project the design decision was that there can be anywhere between 1 and 16 threads which is relevant for `sys.argv[1]`
@@ -24,3 +24,4 @@ python3 downloaded.py <NumberOfThreads> <ObjectURI> <localFileName>
 - `.encode()` turns the string into bytes since sockets only send bytes
 - we utilize a while loop because one recv might not return the full header so we keep receiving until we see the blank line (\r\n\r\n)
 - We use a `HEAD` request opposed to a `GET` so we only get the header making this a cheap way to learn stictly the size of what we will download
+- the `parse_header()` function maes the reply into something usable

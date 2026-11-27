@@ -4,6 +4,16 @@ from urllib.parse import urlparse
 
 BUFFER_SIZE = 65536
 
+def parse_headers(raw):
+    lines = raw.decode("iso-8859-1").split("\r\n")
+    status = int(lines[0].split()[1])
+    headers = {}
+    for line in lines[1:]:
+        if ":" in line:
+            key, value = lines.split(":", 1)
+            headers[key.strip().lower()] = value.strip()
+    return status, headers
+
 def get_content_length(host, port, path):
     with socket.create_connection((host, port)) as sock:
         sock.sendall(f"HEAD {path} HTTP/1.0\r\nConnection: close\r\n\r\n".encode())
