@@ -1,8 +1,10 @@
 import socket
 import sys
+import threading
 from urllib.parse import urlparse
 
 BUFFER_SIZE = 65536
+
 
 def parse_headers(raw):
     lines = raw.decode("iso-8859-1").split("\r\n")
@@ -10,9 +12,10 @@ def parse_headers(raw):
     headers = {}
     for line in lines[1:]:
         if ":" in line:
-            key, value = lines.split(":", 1)
+            key, value = line.split(":", 1)
             headers[key.strip().lower()] = value.strip()
     return status, headers
+
 
 def get_content_length(host, port, path):
     with socket.create_connection((host, port)) as sock:
@@ -23,14 +26,53 @@ def get_content_length(host, port, path):
             if not chunk:
                 break
             data += chunk
-        status, headers = parse_headers(data.split(b"\r\n\r\n", 1)[0])
-        if status != 200 or "content-length" not in headers:
-            raise RuntimeError(f"HEAD failed with status {status}")
-        return int(headers["content-length"])
+    status, headers = parse_headers(data.split(b"\r\n\r\n", 1)[0])
+    if status != 200 or "content-length" not in headers:
+        raise RuntimeError(f"HEAD failed with status {status}")
+    return int(headers["content-length"])
+
+
+def download_range(host, port, path, start, end, filename, errors):
+    try:
+        request = (
+            f"GET {path} HTTP/1.0\r\n"
+            f"Range: bytes={start}-{end}\r\n"
+            f"Connection: close\r\n\r\n"
+        )
+        with socket.create_connection((host, port)) as sock, open(filename, "r+b") as out:
+            sock.sendall(request.encode())
+            buffer = b""
+            while b"\r\n\r\n" not in buffer:
+                chunk = sock.recv(BUFFER_SIZE)
+                if not chunk:
+                    raise RuntimeError("connection closed before headers ended")
+                buffer += chunk
+            raw_headers, body = buffer.split(b"\r\n\r\n", 1)
+            status, _ = parse_headers(raw_headers)
+            if status != 206:
+                raise RuntimeError(f"expected 206, got {status}")
+            out.seek(start)
+            expected = end - start + 1
+            received = 0
+            while True:
+                if body:
+                    body = body[: expected - received]
+                    out.write(body)
+                    received += len(body)
+                if received >= expected:
+                    break
+                body = sock.recv(BUFFER_SIZE)
+                if not body:
+                    break
+            if received != expected:
+                raise RuntimeError(f"got {received} of {expected} bytes")
+    except Exception as e:
+        errors.append(f"bytes {start}-{end}: {e}")
+
 
 def main():
     if len(sys.argv) != 4:
-        print("Usage: python downloaded.py NumberOfThreads ObjectURI localFilename")
+        print("Usage: python downloader.py NumberOfThreads ObjectURI localFilename")
         sys.exit(1)
 
     try:
@@ -46,12 +88,18 @@ def main():
     if url.scheme != "http" or not url.hostname:
         print("ObjectURI must be an http:// URL")
         sys.exit(1)
-    host = url.hostname()
+    host = url.hostname
     port = url.port or 80
     path = url.path or "/"
     if url.query:
         path += "?" + url.query
     filename = sys.argv[3]
+
+    try:
+        size = get_content_length(host, port, path)
+    except Exception as e:
+        print(f"Error: {e}")
+        sys.exit(1)
 
     with open(filename, "wb") as f:
         f.truncate(size)
@@ -64,3 +112,22 @@ def main():
         end = min(start + chunk - 1, size - 1)
         if start > end:
             break
+        t = threading.Thread(
+            target=download_range,
+            args=(host, port, path, start, end, filename, errors),
+        )
+        threads.append(t)
+        t.start()
+
+    for t in threads:
+        t.join()
+
+    if errors:
+        for e in errors:
+            print(f"Error: {e}")
+        sys.exit(1)
+    print(f"Downloaded {size} bytes to {filename}")
+
+
+if __name__ == "__main__":
+    main()
