@@ -1,6 +1,7 @@
 import socket
 import sys
 import threading
+import time
 from urllib.parse import urlparse
 
 BUFFER_SIZE = 65536
@@ -19,6 +20,7 @@ def parse_headers(raw):
 
 def get_content_length(host, port, path):
     with socket.create_connection((host, port)) as sock:
+        print("Connected to the server...")
         sock.sendall(f"HEAD {path} HTTP/1.0\r\nConnection: close\r\n\r\n".encode())
         data = b""
         while b"\r\n\r\n" not in data:
@@ -95,11 +97,15 @@ def main():
         path += "?" + url.query
     filename = sys.argv[3]
 
+    start_time = time.time()
     try:
-        size = get_content_length(host, port, path)
+        ip = socket.gethostbyname(host)
+        print(f"The IP address of {host} is {ip}")
+        size = get_content_length(ip, port, path)
     except Exception as e:
         print(f"Error: {e}")
         sys.exit(1)
+    print(f"FileSize:  {size}")
 
     with open(filename, "wb") as f:
         f.truncate(size)
@@ -112,9 +118,10 @@ def main():
         end = min(start + chunk - 1, size - 1)
         if start > end:
             break
+        print((ip, port), path, start, end)
         t = threading.Thread(
             target=download_range,
-            args=(host, port, path, start, end, filename, errors),
+            args=(ip, port, path, start, end, filename, errors),
         )
         threads.append(t)
         t.start()
@@ -126,7 +133,8 @@ def main():
         for e in errors:
             print(f"Error: {e}")
         sys.exit(1)
-    print(f"Downloaded {size} bytes to {filename}")
+    print("Main thread terminating...")
+    print(f"Total time to download the object: {time.time() - start_time:.2f} secs")
 
 
 if __name__ == "__main__":
