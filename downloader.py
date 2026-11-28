@@ -55,3 +55,12 @@ def main():
 
     with open(filename, "wb") as f:
         f.truncate(size)
+
+    chunk = -(-size // num_threads)
+    errors = []
+    threads = []
+    for i in range(num_threads):
+        start = i * chunk
+        end = min(start + chunk - 1, size - 1)
+        if start > end:
+            break
