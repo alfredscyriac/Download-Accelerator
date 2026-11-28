@@ -51,3 +51,7 @@ def main():
     path = url.path or "/"
     if url.query:
         path += "?" + url.query
+    filename = sys.argv[3]
+
+    with open(filename, "wb") as f:
+        f.truncate(size)
